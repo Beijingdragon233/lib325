@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "Optional universal OS desktop integration library (system accent color, dark/light theme, and extensible desktop helpers).",
+  "authors": ["${mod_authors}"],
+  "contact": {
+    "homepage": "${mod_repo_url}",
+    "sources": "${mod_repo_url}",
+    "issues": "${mod_repo_url}/issues"
+  },
+  "license": "${mod_license}",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.lib325.loader.Lib325Fabric"
+    ]
+  },
+  "depends": {
+    "java": ">=17"
+  },
+  "suggests": {
+    "mcphonemodernui": ">=0.1.1"
+  }
+}

@@ -1,0 +1,29 @@
+modLoader="javafml"
+loaderVersion="[40,)"
+license="${mod_license}"
+issueTrackerURL="${mod_repo_url}/issues"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+displayURL="${mod_repo_url}"
+authors="${mod_authors}"
+description='''
+Optional universal OS desktop integration library for Minecraft mods.
+Provides read-only OS accent color, light/dark mode detection, and extensible desktop integration helpers.
+'''
+
+[[dependencies.${mod_id}]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.${mod_id}]]
+modId="mcphonemodernui"
+mandatory=false
+versionRange="[0.1.1,)"
+ordering="AFTER"
+side="CLIENT"

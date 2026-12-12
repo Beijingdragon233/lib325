@@ -1,0 +1,82 @@
+plugins {
+    id 'java-library'
+}
+
+def utf8Props = new Properties()
+file('gradle.properties').withReader('UTF-8') { utf8Props.load(it) }
+def resolvedModName = utf8Props.getProperty('mod_name', mod_name)
+
+group = mod_group_id
+version = mod_version
+
+base {
+    archivesName = 'lib325'
+}
+
+sourceSets {
+    compileStubs {
+        java.srcDir 'src/compileStubs/java'
+    }
+    main {
+        compileClasspath += sourceSets.compileStubs.output
+    }
+    test {
+        compileClasspath += sourceSets.compileStubs.output + sourceSets.main.output
+        runtimeClasspath += sourceSets.compileStubs.output + sourceSets.main.output
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+processResources {
+    filteringCharset = 'UTF-8'
+    def props = [
+            mod_id      : mod_id,
+            mod_name    : resolvedModName,
+            mod_version : mod_version,
+            mod_license : mod_license,
+            mod_authors : mod_authors,
+            mod_repo_url: mod_repo_url,
+    ]
+    inputs.properties props
+    filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml', 'META-INF/mods.toml']) {
+        expand props
+    }
+}
+
+jar {
+    archiveClassifier = 'universal'
+    from('LICENSE') {
+        rename { "${it}_${mod_id}" }
+    }
+    manifest {
+        attributes(
+                'Specification-Title'     : resolvedModName,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : version,
+                'Implementation-Title'    : resolvedModName,
+                'Implementation-Version'  : version,
+                'Implementation-Vendor'   : mod_authors,
+                'Automatic-Module-Name'   : 'com.lib325'
+        )
+    }
+}
+
+tasks.register('selfTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs standalone self-tests for lib325 OS utilities and SPI adapters.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.lib325.Lib325SelfTest'
+}
+
+tasks.named('test') {
+    enabled = false
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('selfTest')
+}
