@@ -1,8 +1,10 @@
 package com.lib325;
 
 import com.lib325.api.Lib325Api;
+import com.lib325.api.MediaSessionInfo;
 import com.lib325.api.OsThemeInfo;
 import com.lib325.compat.modernui.ModernUiAccentProvider;
+import com.lib325.os.OsMediaBridge;
 import com.lib325.os.OsThemeDetector;
 import com.mcphone.modernui.api.compat.SystemAccentBridge;
 import com.mcphone.modernui.api.compat.SystemAccentData;
@@ -15,6 +17,7 @@ public final class Lib325SelfTest {
     public static void main(String[] args) {
         testPublicApiAndParsers();
         testModernUiAdapterAndSpi();
+        testMediaBridgeParsersAndLiveQuery();
         System.out.println("Lib325SelfTest PASSED");
     }
 
@@ -65,6 +68,44 @@ public final class Lib325SelfTest {
             }
         }
         assertTrue(foundSpi, "META-INF/services 应能通过 ServiceLoader 发现 ModernUiAccentProvider");
+    }
+
+    private static void testMediaBridgeParsersAndLiveQuery() {
+        assertTrue(Lib325Api.API_VERSION >= 2, "API_VERSION 应升级至 >= 2");
+        String b64App = java.util.Base64.getEncoder().encodeToString("Spotify.exe".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String b64Title = java.util.Base64.getEncoder().encodeToString("夜曲".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String b64Artist = java.util.Base64.getEncoder().encodeToString("周杰伦".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String b64Album = java.util.Base64.getEncoder().encodeToString("十一月的萧邦".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String b64Thumb = java.util.Base64.getEncoder().encodeToString(new byte[]{1, 2, 3, 4});
+
+        long now = System.currentTimeMillis();
+        MediaSessionInfo parsed = OsMediaBridge.parseWindowsQueryLine(
+                "OK|" + b64App + "|Playing|" + b64Title + "|" + b64Artist + "|" + b64Album + "|12000|226000|" + b64Thumb,
+                now - 500L);
+        assertTrue(parsed.available() && parsed.isPlaying(), "Windows SMTC 应识别 PLAYING 状态");
+        assertTrue("Spotify.exe".equals(parsed.sourceAppId()), "sourceAppId 解析正确");
+        assertTrue("夜曲".equals(parsed.title()) && "周杰伦".equals(parsed.artist()) && "十一月的萧邦".equals(parsed.album()),
+                "SMTC UTF-8 曲目元数据解析正确");
+        assertTrue(parsed.hasThumbnail() && parsed.thumbnailBytes().length == 4, "SMTC 封面缩略图解析正确");
+        assertTrue(parsed.estimatedPositionMs() >= 12000L && parsed.estimatedPositionMs() <= 226000L,
+                "estimatedPositionMs 应在合法区间内");
+
+        MediaSessionInfo linux = OsMediaBridge.parseLinuxPlayerctlLine(
+                "spotify|Paused|晴天|周杰伦|叶惠美|30000000|269000000", now);
+        assertTrue(linux.available() && linux.status() == MediaSessionInfo.PlaybackStatus.PAUSED
+                && linux.positionMs() == 30000L && linux.durationMs() == 269000L,
+                "Linux MPRIS playerctl 解析正确");
+
+        // 实时探测本机 SMTC（无正在播放媒体时也必须安全返回 UNAVAILABLE 而非抛异常）
+        try {
+            MediaSessionInfo live = Lib325Api.refreshMediaSession();
+            System.out.println("Lib325Api.refreshMediaSession: available=" + live.available()
+                    + ", app=" + live.sourceAppId()
+                    + ", status=" + live.status()
+                    + ", title=" + live.title());
+        } finally {
+            Lib325Api.shutdownMediaBridge();
+        }
     }
 
     private static void assertTrue(boolean cond, String msg) {
